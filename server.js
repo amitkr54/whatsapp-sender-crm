@@ -2932,6 +2932,7 @@ app.post('/api/send', upload.fields([{ name: 'file', maxCount: 1 }, { name: 'hea
 
 async function startDirectCampaign(filteredList, templateName, templateBody, languageCode, mappingObj, settings, headerType, headerMediaId, headerUrl, campaignName, campaignTags) {
     isCampaignRunning = true;
+    let hadError = false;
     try {
     io.emit('campaign_started', { total: filteredList.length, grandTotal: filteredList.length });
     for (let i = 0; i < filteredList.length; i++) {
@@ -3020,9 +3021,10 @@ async function startDirectCampaign(filteredList, templateName, templateBody, lan
     }
     } catch (err) {
         console.error('Direct campaign crashed:', err);
+        hadError = true;
     } finally {
         isCampaignRunning = false;
-        io.emit('campaign_finished', { completed: false, total: filteredList.length, error: true });
+        io.emit('campaign_finished', { completed: !hadError, total: filteredList.length, error: hadError });
         // Auto-start next queued campaign
         startNextQueuedCampaign();
     }

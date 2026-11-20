@@ -1520,7 +1520,17 @@ function renderInboxList() {
     // Update engaged count badge
     const countEl = document.getElementById('engaged-count');
     if (countEl) countEl.textContent = engagedPhones.length > 0 ? `${engagedPhones.length} engaged` : '';
-    const sortedPhones = engagedPhones.sort((a, b) => {
+
+    // If searching, search across all chats (including outbound/campaigns)
+    // If not searching, show engaged chats plus currently selected chat
+    let candidatePhones = engagedPhones;
+    if (chatSearchQuery) {
+        candidatePhones = Object.keys(globalChats);
+    } else if (currentChatPhone && !candidatePhones.includes(currentChatPhone) && globalChats[currentChatPhone]) {
+        candidatePhones = [currentChatPhone, ...candidatePhones];
+    }
+
+    const sortedPhones = candidatePhones.sort((a, b) => {
         const lastA = globalChats[a][globalChats[a].length - 1]?.timestamp || 0;
         const lastB = globalChats[b][globalChats[b].length - 1]?.timestamp || 0;
         return lastB - lastA;
