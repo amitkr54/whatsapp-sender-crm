@@ -2244,6 +2244,13 @@ app.get('/api/schedule/list', (req, res) => {
         status: s.status,
         createdAt: s.createdAt
     }));
+    // Sort: Active/Scheduled first, then newest first
+    summary.sort((a, b) => {
+        const aActive = (a.status === 'scheduled' || a.status === 'running' || a.status === 'queued') ? 1 : 0;
+        const bActive = (b.status === 'scheduled' || b.status === 'running' || b.status === 'queued') ? 1 : 0;
+        if (aActive !== bActive) return bActive - aActive;
+        return (b.scheduleTime || b.createdAt || 0) - (a.scheduleTime || a.createdAt || 0);
+    });
     res.json(summary);
 });
 
