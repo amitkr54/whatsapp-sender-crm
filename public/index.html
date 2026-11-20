@@ -414,7 +414,7 @@
 
                                             <!-- Add tag button -->
                                             <div style="display:flex; gap:8px; align-items:center;">
-                                                <select id="crm-add-tag-select" style="flex:1; font-size:12px; padding:8px 10px; background:rgba(0,0,0,0.2); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-main);">
+                                                <select id="crm-add-tag-select" onchange="addCampaignTagRow()" style="flex:1; font-size:12px; padding:8px 10px; background:rgba(0,0,0,0.2); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-main);">
                                                     <option value="">-- Select a tag to add --</option>
                                                 </select>
                                                 <button onclick="addCampaignTagRow()" style="padding:8px 14px; background:rgba(0,168,132,0.15); border:1px solid rgba(0,168,132,0.3); color:var(--accent); border-radius:var(--radius-sm); cursor:pointer; font-size:12px; font-weight:600; white-space:nowrap;">+ Add Tag</button>
