@@ -1402,6 +1402,10 @@ app.get('/api/reports/campaigns', (req, res) => {
             } else if (!cs.templateName && msg.text && msg.text.startsWith('[Template: ')) {
                 const match = msg.text.match(/\[Template:\s*([^\]]+)\]/);
                 if (match) cs.templateName = match[1];
+            } else if (!cs.templateName && msg.text && msg.text.includes('Signage Solutions: We manufacture premium')) {
+                cs.templateName = 'signage_';
+            } else if (!cs.templateName && msg.text && msg.text.includes('Signage Solutions in Delhi NCR')) {
+                cs.templateName = 'signage5';
             }
             
             cs.sent++;
@@ -2465,6 +2469,7 @@ async function runQueueBatch(queue, batchSize, settings) {
                 sentAt: Date.now(),
                 status: 'sent',
                 campaignName: queue.campaignName || null,
+                templateName: queue.templateName || null,
                 tags: queue.tags || []
             });
             saveJson(CHATS_FILE, chats);
@@ -2489,6 +2494,7 @@ async function runQueueBatch(queue, batchSize, settings) {
                 status: 'failed',
                 error: errorMsg,
                 campaignName: queue.campaignName || null,
+                templateName: queue.templateName || null,
                 tags: queue.tags || []
             });
             saveJson(CHATS_FILE, chats);
