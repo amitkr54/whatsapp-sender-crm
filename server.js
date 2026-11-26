@@ -1067,6 +1067,9 @@ app.post('/api/contacts/import', upload.single('file'), (req, res) => {
         parsedDefaultTags = defaultTags.split(/[,;]/).map(t => t.trim()).filter(t => t);
     }
     
+    let addedCount = 0;
+    let updatedCount = 0;
+
     const processRow = (row) => {
         // Find phone key
         const phoneKey = Object.keys(row).find(k => ['phone', 'number', 'mobile', 'phone number', 'phonenumber'].includes(k.toLowerCase().trim()));
@@ -1077,13 +1080,14 @@ app.post('/api/contacts/import', upload.single('file'), (req, res) => {
         
         // Find name key
         const nameKey = Object.keys(row).find(k => ['name', 'full name', 'fullname', 'contact name'].includes(k.toLowerCase().trim()));
-        const name = nameKey ? row[nameKey].trim() : phone;
+        const rawName = nameKey && row[nameKey] !== undefined && row[nameKey] !== null ? row[nameKey].toString().trim() : '';
+        const name = rawName || phone;
         
         // Find tags key
         const tagsKey = Object.keys(row).find(k => ['tags', 'tag'].includes(k.toLowerCase().trim()));
         let tags = [];
-        if (tagsKey && row[tagsKey]) {
-            tags = row[tagsKey].split(/[,;]/).map(t => t.trim()).filter(t => t);
+        if (tagsKey && row[tagsKey] !== undefined && row[tagsKey] !== null) {
+            tags = row[tagsKey].toString().split(/[,;]/).map(t => t.trim()).filter(t => t);
         }
         if (parsedDefaultTags.length > 0) {
             tags = Array.from(new Set([...tags, ...parsedDefaultTags]));
@@ -1102,11 +1106,16 @@ app.post('/api/contacts/import', upload.single('file'), (req, res) => {
             }
         });
         
-        // Skip if contact already exists in database
-        if (contacts[phone]) return;
-        
-        contacts[phone] = { name, tags: [], attributes: {} };
-        if (name) contacts[phone].name = name;
+        if (!contacts[phone]) {
+            contacts[phone] = { name, tags: [], attributes: {} };
+            addedCount++;
+        } else {
+            // Update name if existing name is blank or just the phone number
+            if (rawName && rawName !== phone && (!contacts[phone].name || contacts[phone].name === phone)) {
+                contacts[phone].name = rawName;
+            }
+            updatedCount++;
+        }
         if (tags.length > 0) {
             contacts[phone].tags = Array.from(new Set([...(contacts[phone].tags || []), ...tags]));
         }
@@ -1120,7 +1129,7 @@ app.post('/api/contacts/import', upload.single('file'), (req, res) => {
             .on('end', () => {
                 saveJson(CONTACTS_FILE, contacts);
                 try { fs.unlinkSync(req.file.path); } catch(e) {}
-                res.json({ success: true, message: 'Contacts imported successfully' });
+                res.json({ success: true, message: `Contacts imported: ${addedCount} new, ${updatedCount} updated` });
             })
             .on('error', (err) => {
                 res.status(500).json({ error: err.message });
@@ -1133,7 +1142,7 @@ app.post('/api/contacts/import', upload.single('file'), (req, res) => {
             data.forEach(row => processRow(row));
             saveJson(CONTACTS_FILE, contacts);
             try { fs.unlinkSync(req.file.path); } catch(e) {}
-            res.json({ success: true, message: 'Contacts imported successfully' });
+            res.json({ success: true, message: `Contacts imported: ${addedCount} new, ${updatedCount} updated` });
         } catch (e) {
             res.status(500).json({ error: e.message });
         }
