@@ -1123,68 +1123,120 @@ function updateTagFilterDropdown() {
     select.value = currentValue;
 }
 
+const CONTACTS_PAGE_SIZE = 100;
+let contactsCurrentPage = 1;
+let contactsTotalPages = 1;
+let contactsFilterTimer = null;
+
 function filterContactsList() {
+    clearTimeout(contactsFilterTimer);
+    contactsFilterTimer = setTimeout(() => {
+        contactsCurrentPage = 1;
+        renderContactsTable();
+    }, 150);
+}
+
+function changeContactsPage(delta) {
+    const nextPage = contactsCurrentPage + delta;
+    if (nextPage < 1 || nextPage > contactsTotalPages) return;
+    contactsCurrentPage = nextPage;
     renderContactsTable();
+    const container = document.getElementById('tab-contacts');
+    if (container) container.scrollTop = 0;
+}
+
+function escapeHtmlBasic(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 }
 
 function renderContactsTable() {
     const tbody = document.getElementById('contacts-body');
     if (!tbody) return;
     
-    tbody.innerHTML = '';
-    
-    const searchVal = document.getElementById('contacts-search').value.toLowerCase().trim();
-    const tagFilter = document.getElementById('contacts-tag-filter').value;
+    const searchVal = (document.getElementById('contacts-search')?.value || '').toLowerCase().trim();
+    const tagFilter = document.getElementById('contacts-tag-filter')?.value || '';
     
     let entries = Object.entries(globalContacts);
     
-    entries = entries.filter(([phone, contact]) => {
-        const matchesSearch = !searchVal || 
-            phone.includes(searchVal) || 
-            (contact.name && contact.name.toLowerCase().includes(searchVal));
-            
-        const matchesTag = !tagFilter || 
-            (contact.tags && contact.tags.includes(tagFilter));
-            
-        return matchesSearch && matchesTag;
-    });
+    if (searchVal || tagFilter) {
+        entries = entries.filter(([phone, contact]) => {
+            const matchesSearch = !searchVal || 
+                phone.includes(searchVal) || 
+                (contact.name && contact.name.toLowerCase().includes(searchVal));
+                
+            const matchesTag = !tagFilter || 
+                (contact.tags && contact.tags.includes(tagFilter));
+                
+            return matchesSearch && matchesTag;
+        });
+    }
 
     // Update contact count badge
     const countEl = document.getElementById('contacts-count');
-    if (countEl) countEl.innerText = entries.length;
+    if (countEl) countEl.innerText = entries.length.toLocaleString();
+
+    contactsTotalPages = Math.max(1, Math.ceil(entries.length / CONTACTS_PAGE_SIZE));
+    if (contactsCurrentPage > contactsTotalPages) contactsCurrentPage = contactsTotalPages;
+
+    const startIdx = (contactsCurrentPage - 1) * CONTACTS_PAGE_SIZE;
+    const pageEntries = entries.slice(startIdx, startIdx + CONTACTS_PAGE_SIZE);
+
+    const pageInfoEl = document.getElementById('contacts-page-info');
+    const pageNumEl = document.getElementById('contacts-page-num');
+    const prevBtn = document.getElementById('contacts-prev-btn');
+    const nextBtn = document.getElementById('contacts-next-btn');
+
+    if (pageInfoEl) {
+        if (entries.length === 0) {
+            pageInfoEl.innerText = 'Showing 0 of 0';
+        } else {
+            const endIdx = startIdx + pageEntries.length;
+            pageInfoEl.innerText = `Showing ${(startIdx + 1).toLocaleString()}–${endIdx.toLocaleString()} of ${entries.length.toLocaleString()}`;
+        }
+    }
+    if (pageNumEl) pageNumEl.innerText = `Page ${contactsCurrentPage} / ${contactsTotalPages}`;
+    if (prevBtn) prevBtn.disabled = contactsCurrentPage <= 1;
+    if (nextBtn) nextBtn.disabled = contactsCurrentPage >= contactsTotalPages;
 
     if (entries.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-dim); padding: 30px;">No contacts match current filters.</td></tr>';
         return;
     }
 
-    entries.forEach(([phone, contact]) => {
-        const tr = document.createElement('tr');
-        const tagsHtml = contact.tags?.map(t => `<span style="background: rgba(0, 168, 132, 0.1); color: var(--accent); padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-right: 4px;">${t}</span>`).join('') || '-';
+    const editSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle; margin-right:4px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+
+    tbody.innerHTML = pageEntries.map(([phone, contact]) => {
+        const tagsHtml = contact.tags?.length
+            ? contact.tags.map(t => `<span style="background: rgba(0, 168, 132, 0.1); color: var(--accent); padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-right: 4px;">${escapeHtmlBasic(t)}</span>`).join('')
+            : '-';
         
         let attrsHtml = '-';
         if (contact.attributes && Object.keys(contact.attributes).length > 0) {
             attrsHtml = Object.entries(contact.attributes).map(([k, v]) => `
                 <div style="font-size: 11px; margin-bottom: 2px;">
-                    <strong style="color: var(--text-dim);">${k}:</strong> <span style="color: var(--text-main);">${v}</span>
+                    <strong style="color: var(--text-dim);">${escapeHtmlBasic(k)}:</strong> <span style="color: var(--text-main);">${escapeHtmlBasic(v)}</span>
                 </div>
             `).join('');
         }
         
-        tr.innerHTML = `
-            <td style="font-weight: 600;">${contact.name}</td>
-            <td style="color: var(--text-dim);">${phone}</td>
+        const safePhone = escapeHtmlBasic(phone);
+        return `
+        <tr>
+            <td style="font-weight: 600;">${escapeHtmlBasic(contact.name)}</td>
+            <td style="color: var(--text-dim);">${safePhone}</td>
             <td>${tagsHtml}</td>
             <td><div style="max-height: 80px; overflow-y: auto;">${attrsHtml}</div></td>
             <td>
-                <button class="btn btn-outline btn-sm" onclick="editContact('${phone}')">
-                    <i data-lucide="edit" style="width:14px; margin:0;"></i> Edit
+                <button class="btn btn-outline btn-sm" onclick="editContact('${safePhone}')">
+                    ${editSvg}Edit
                 </button>
             </td>
-        `;
-        tbody.appendChild(tr);
-    });
-    lucide.createIcons();
+        </tr>`;
+    }).join('');
 }
 
 function showAddContactModal() {
@@ -1884,9 +1936,8 @@ let crmTagData = {}; // { tagName: [contacts] }
 let crmSelectedTags = []; // [{ tag, limit, available }]
 let crmAllContactsData = {};
 
-async function loadCRMTagOptions() {
-    const res = await fetch('/api/contacts');
-    const contacts = await res.json();
+function loadCRMTagOptions() {
+    const contacts = globalContacts; // reuse already-loaded data, no extra network request
     crmAllContactsData = contacts;
 
     const tagSet = new Set();
@@ -2473,16 +2524,21 @@ socket.on('chat_message_sent', (data) => {
 });
 
 socket.on('contact_updated', (data) => {
-    loadContacts().then(() => {
-        if (currentChatPhone === data.phone) {
-            renderChatProfileSidebar(data.phone);
-            // Refresh main chat header name if changed
-            const headerNameEl = document.querySelector('#chat-header h3');
-            if (headerNameEl) {
-                headerNameEl.innerText = data.contact?.name || data.phone;
-            }
-        }
-    });
+    // Patch in-memory instead of re-fetching all 15k contacts
+    if (data.phone && data.contact) {
+        globalContacts[data.phone] = data.contact;
+    }
+    if (currentChatPhone === data.phone) {
+        renderChatProfileSidebar(data.phone);
+        const headerNameEl = document.querySelector('#chat-header h3');
+        if (headerNameEl) headerNameEl.innerText = data.contact?.name || data.phone;
+    }
+    // Only re-render contacts table if that tab is currently visible
+    const contactsTab = document.getElementById('tab-contacts');
+    if (contactsTab && contactsTab.classList.contains('active')) {
+        renderContactsTable();
+        updateTagFilterDropdown();
+    }
 });
 
 socket.on('message_status', (data) => {

@@ -235,6 +235,14 @@
                             <!-- Contacts injected here -->
                         </tbody>
                     </table>
+                    <div id="contacts-pagination" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-top: 1px solid var(--border); background: var(--sidebar-bg); flex-wrap: wrap; gap: 10px;">
+                        <span id="contacts-page-info" style="font-size: 13px; color: var(--text-dim);">Showing 0 of 0</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <button id="contacts-prev-btn" class="btn btn-outline btn-sm" onclick="changeContactsPage(-1)">← Previous</button>
+                            <span id="contacts-page-num" style="font-size: 13px; color: var(--text-main); font-weight: 600; min-width: 90px; text-align: center;">Page 1 / 1</span>
+                            <button id="contacts-next-btn" class="btn btn-outline btn-sm" onclick="changeContactsPage(1)">Next →</button>
+                        </div>
+                    </div>
                 </div>
             </section>
 
