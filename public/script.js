@@ -1230,9 +1230,12 @@ function renderContactsTable() {
             <td style="color: var(--text-dim);">${safePhone}</td>
             <td>${tagsHtml}</td>
             <td><div style="max-height: 80px; overflow-y: auto;">${attrsHtml}</div></td>
-            <td>
+            <td style="display:flex; gap:6px; align-items:center;">
                 <button class="btn btn-outline btn-sm" onclick="editContact('${safePhone}')">
                     ${editSvg}Edit
+                </button>
+                <button class="btn btn-sm" onclick="deleteContact('${safePhone}')" style="background:rgba(239,68,68,0.12); color:#ef4444; border:1px solid rgba(239,68,68,0.3); border-radius:6px; padding:5px 10px; cursor:pointer; font-size:12px;">
+                    🗑 Delete
                 </button>
             </td>
         </tr>`;
@@ -1263,6 +1266,28 @@ function addContactAttributeRow(key = '', val = '') {
     `;
     container.appendChild(div);
     lucide.createIcons();
+}
+
+async function deleteContact(phone) {
+    const name = globalContacts[phone]?.name || phone;
+    if (!confirm(`Delete contact "${name}" (${phone})?\n\nThis will also remove their chat history.`)) return;
+
+    try {
+        const res = await fetch('/api/contacts/bulk-delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phones: [phone] })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Delete failed');
+
+        delete globalContacts[phone];
+        showToast(`Contact "${name}" deleted`, 'success');
+        renderContactsTable();
+        updateTagFilterDropdown();
+    } catch (e) {
+        showToast('Delete failed: ' + e.message, 'error');
+    }
 }
 
 function editContact(phone) {
