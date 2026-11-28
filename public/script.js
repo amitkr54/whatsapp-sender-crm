@@ -2421,7 +2421,10 @@ function renderCampaignHistory(list) {
     });
 
     if (filtered.length === 0) {
-        container.innerHTML = '<div style="text-align:center; color:var(--text-dim); font-size:13px; padding:16px 0;">No campaigns found</div>';
+        container.innerHTML = `<div style="text-align:center; color:var(--text-dim); font-size:15px; padding:40px 0;">
+            <div style="font-size:36px; margin-bottom:12px;">📭</div>
+            No campaigns found
+        </div>`;
         return;
     }
 
@@ -2429,45 +2432,57 @@ function renderCampaignHistory(list) {
         const dt = c.lastTime ? new Date(c.lastTime) : null;
         const dateStr = dt ? dt.toLocaleString('en-IN', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
 
-        // Status badge
-        let statusColor, statusBg, statusLabel;
-        if (c.status === 'running')   { statusColor='#53bdeb'; statusBg='rgba(83,189,235,0.12)';   statusLabel='🔄 Running'; }
+        // Status config
+        let statusColor, statusBg, statusDot, statusLabel;
+        if (c.status === 'running')   { statusColor='#53bdeb'; statusBg='rgba(83,189,235,0.12)';   statusDot='#53bdeb'; statusLabel='Running'; }
         else if (c.status === 'scheduled') {
             const diff = (c.scheduleTime || 0) - Date.now();
             const hrs  = Math.floor(diff/3600000), mins = Math.floor((diff%3600000)/60000);
-            const countdown = diff > 0 ? (hrs > 0 ? `in ${hrs}h ${mins}m` : `in ${mins}m`) : 'starting soon';
-            statusColor='#fbbf24'; statusBg='rgba(251,191,36,0.12)'; statusLabel=`⏰ ${countdown}`;
+            const countdown = diff > 0 ? (hrs > 0 ? `in ${hrs}h ${mins}m` : `in ${mins}m`) : 'Starting soon';
+            statusColor='#fbbf24'; statusBg='rgba(251,191,36,0.12)'; statusDot='#fbbf24'; statusLabel=`Scheduled · ${countdown}`;
         }
-        else if (c.status === 'queued') { statusColor='#a78bfa'; statusBg='rgba(167,139,250,0.12)'; statusLabel='📋 Queued'; }
-        else if (c.status === 'sent')   { statusColor='#00a884'; statusBg='rgba(0,168,132,0.1)';    statusLabel='✅ Sent'; }
-        else                            { statusColor='#ef4444'; statusBg='rgba(239,68,68,0.1)';    statusLabel='❌ Failed'; }
+        else if (c.status === 'queued') { statusColor='#a78bfa'; statusBg='rgba(167,139,250,0.12)'; statusDot='#a78bfa'; statusLabel='Queued'; }
+        else if (c.status === 'sent')   { statusColor='#00a884'; statusBg='rgba(0,168,132,0.1)';    statusDot='#00a884'; statusLabel='Sent'; }
+        else                            { statusColor='#ef4444'; statusBg='rgba(239,68,68,0.1)';    statusDot='#ef4444'; statusLabel='Failed'; }
 
-        // Stats row (only for sent campaigns with real data)
+        // Stat pill builder
+        const pill = (icon, value, label, color) =>
+            `<div style="display:flex; flex-direction:column; align-items:center; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:10px; padding:10px 16px; min-width:72px; gap:2px;">
+                <div style="font-size:18px; font-weight:700; color:${color};">${value}</div>
+                <div style="font-size:11px; color:var(--text-dim); white-space:nowrap;">${icon} ${label}</div>
+            </div>`;
+
         const hasStats = c.status === 'sent' && c.deliveryRate !== null;
-        const statsHtml = hasStats ? `
-            <div style="display:flex; gap:14px; margin-top:8px; flex-wrap:wrap;">
-                <span style="font-size:11px; color:var(--text-dim);">📨 <b style="color:var(--text-main);">${c.sent.toLocaleString()}</b> sent</span>
-                <span style="font-size:11px; color:var(--text-dim);">📬 <b style="color:#53bdeb;">${c.deliveryRate}%</b> delivered</span>
-                <span style="font-size:11px; color:var(--text-dim);">👁 <b style="color:#a78bfa;">${c.readRate}%</b> read</span>
-                <span style="font-size:11px; color:var(--text-dim);">💬 <b style="color:#00a884;">${c.replyRate}%</b> replied</span>
-            </div>` : (c.total ? `<div style="margin-top:4px; font-size:11px; color:var(--text-dim);">${c.total.toLocaleString()} contacts</div>` : '');
-
-        const templateHtml = c.templateName ? `<span style="font-size:11px; color:var(--text-dim); margin-top:2px; display:block;">Template: <b style="color:var(--accent);">${c.templateName}</b></span>` : '';
+        const statsHtml = hasStats
+            ? `<div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
+                ${pill('📨', c.sent.toLocaleString(), 'Sent', 'var(--text-main)')}
+                ${pill('📬', c.deliveryRate + '%', 'Delivered', '#53bdeb')}
+                ${pill('👁', c.readRate + '%', 'Read', '#a78bfa')}
+                ${pill('💬', c.replyRate + '%', 'Replied', '#00a884')}
+               </div>`
+            : c.total
+                ? `<div style="margin-top:10px; font-size:14px; color:var(--text-dim);">👥 <b style="color:var(--text-main);">${c.total.toLocaleString()}</b> contacts</div>`
+                : '';
 
         return `
-        <div style="padding:12px 16px; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px;">
+        <div style="padding:18px 20px; background:rgba(255,255,255,0.025); border:1px solid var(--border); border-radius:14px; transition:background 0.2s;">
+            <!-- Header row -->
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
-                <div style="flex:1; min-width:160px;">
-                    <div style="font-size:14px; font-weight:600; color:var(--text-main);">${c.name}</div>
-                    ${templateHtml}
-                    <div style="font-size:11px; color:var(--text-dim); margin-top:3px;">${dateStr}</div>
-                    ${statsHtml}
+                <div style="flex:1; min-width:200px;">
+                    <div style="font-size:17px; font-weight:700; color:var(--text-main); letter-spacing:-0.3px; margin-bottom:5px;">${c.name}</div>
+                    ${c.templateName ? `<div style="font-size:13px; color:var(--text-dim);">Template &nbsp;→&nbsp; <span style="color:var(--accent); font-weight:600;">${c.templateName}</span></div>` : ''}
+                    <div style="font-size:13px; color:var(--text-dim); margin-top:4px;">🕐 ${dateStr}</div>
                 </div>
-                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                    <span style="background:${statusBg}; color:${statusColor}; padding:4px 12px; border-radius:12px; font-size:11px; font-weight:600; white-space:nowrap;">${statusLabel}</span>
-                    ${c.canCancel ? `<button onclick="cancelScheduled('${c.id}')" style="background:rgba(239,68,68,0.1); color:#ef4444; border:1px solid rgba(239,68,68,0.3); padding:5px 12px; border-radius:8px; cursor:pointer; font-size:11px; font-weight:600;">Cancel</button>` : ''}
+                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0; margin-top:2px;">
+                    <span style="display:inline-flex; align-items:center; gap:6px; background:${statusBg}; color:${statusColor}; padding:6px 14px; border-radius:20px; font-size:13px; font-weight:600; white-space:nowrap; border:1px solid ${statusColor}22;">
+                        <span style="width:7px;height:7px;border-radius:50%;background:${statusDot};display:inline-block;${c.status==='running'?'animation:pulse 1.5s infinite':''}"></span>
+                        ${statusLabel}
+                    </span>
+                    ${c.canCancel ? `<button onclick="cancelScheduled('${c.id}')" style="background:rgba(239,68,68,0.1); color:#ef4444; border:1px solid rgba(239,68,68,0.3); padding:6px 14px; border-radius:20px; cursor:pointer; font-size:13px; font-weight:600;">Cancel</button>` : ''}
                 </div>
             </div>
+            <!-- Stats pills -->
+            ${statsHtml}
         </div>`;
     }).join('');
 }
