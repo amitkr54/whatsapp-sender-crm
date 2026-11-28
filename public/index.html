@@ -576,18 +576,26 @@
                     </div>
                 </div>
 
-                <!-- ======= SCHEDULED CAMPAIGNS ======= -->
+                <!-- ======= CAMPAIGN HISTORY (unified) ======= -->
                 <div id="scheduled-campaigns-card" style="margin-top:20px;">
                     <div class="card" style="border-left:4px solid #fbbf24; background:rgba(251,191,36,0.04);">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
                             <div style="display:flex; align-items:center; gap:10px;">
                                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                                <h3 style="margin:0; font-size:17px; color:var(--text-main);">Scheduled Campaigns</h3>
+                                <h3 style="margin:0; font-size:17px; color:var(--text-main);">Campaign History</h3>
                             </div>
-                            <button onclick="loadScheduledCampaigns()" style="background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text-dim); padding:6px 14px; border-radius:8px; cursor:pointer; font-size:12px;">Refresh</button>
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <!-- Filter tabs -->
+                                <div style="display:flex; gap:4px; background:rgba(255,255,255,0.04); padding:3px; border-radius:8px; border:1px solid var(--border);">
+                                    <button id="ch-filter-all"     onclick="setCampaignHistoryFilter('all')"       style="padding:4px 12px; border-radius:6px; border:none; cursor:pointer; font-size:11px; font-weight:600; background:var(--accent); color:#fff;">All</button>
+                                    <button id="ch-filter-active"  onclick="setCampaignHistoryFilter('active')"    style="padding:4px 12px; border-radius:6px; border:none; cursor:pointer; font-size:11px; font-weight:600; background:transparent; color:var(--text-dim);">Active</button>
+                                    <button id="ch-filter-sent"    onclick="setCampaignHistoryFilter('sent')"      style="padding:4px 12px; border-radius:6px; border:none; cursor:pointer; font-size:11px; font-weight:600; background:transparent; color:var(--text-dim);">Sent</button>
+                                </div>
+                                <button onclick="loadCampaignHistory()" style="background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text-dim); padding:6px 14px; border-radius:8px; cursor:pointer; font-size:12px;">Refresh</button>
+                            </div>
                         </div>
                         <div id="scheduled-list" style="display:flex; flex-direction:column; gap:8px;">
-                            <div style="text-align:center; color:var(--text-dim); font-size:13px; padding:16px 0;">No scheduled campaigns</div>
+                            <div style="text-align:center; color:var(--text-dim); font-size:13px; padding:16px 0;">Loading...</div>
                         </div>
                     </div>
                 </div>

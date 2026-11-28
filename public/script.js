@@ -2317,62 +2317,165 @@ async function scheduleCampaign() {
     }
 }
 
-async function loadScheduledCampaigns() {
+// ── Unified Campaign History ──────────────────────────────────────────
+let campaignHistoryFilter = 'all'; // 'all' | 'active' | 'sent'
+let campaignHistoryData = [];      // merged list cached for filter switches
+
+function setCampaignHistoryFilter(f) {
+    campaignHistoryFilter = f;
+    ['all','active','sent'].forEach(id => {
+        const btn = document.getElementById(`ch-filter-${id}`);
+        if (!btn) return;
+        btn.style.background = id === f ? 'var(--accent)' : 'transparent';
+        btn.style.color      = id === f ? '#fff' : 'var(--text-dim)';
+    });
+    renderCampaignHistory(campaignHistoryData);
+}
+
+async function loadCampaignHistory() {
+    const container = document.getElementById('scheduled-list');
+    if (!container) return;
+    container.innerHTML = '<div style="text-align:center; color:var(--text-dim); font-size:13px; padding:16px 0;">Loading...</div>';
     try {
-        const res = await fetch('/api/schedule/list');
-        const list = await res.json();
-        const container = document.getElementById('scheduled-list');
-        if (!container) return;
+        // Fetch both sources in parallel
+        const [schedRes, histRes] = await Promise.all([
+            fetch('/api/schedule/list'),
+            fetch('/api/reports/campaigns')
+        ]);
+        const schedList  = await schedRes.json();   // [{id, campaignName, total, scheduleTime, status, ...}]
+        const histData   = await histRes.json();     // {campaigns:[{name, sent, delivered, read, replied, lastTime,...}]}
+        const histList   = histData.campaigns || [];
 
-        if (!list || list.length === 0) {
-            container.innerHTML = '<div style="text-align:center; color:var(--text-dim); font-size:13px; padding:16px 0;">No scheduled campaigns</div>';
-            return;
-        }
+        // Build a map of scheduled campaign names for dedup
+        const schedNames = new Set(schedList.map(s => s.campaignName));
 
-        // Sort: Active/Scheduled/Running first, then newest scheduleTime first
-        list.sort((a, b) => {
-            const aActive = (a.status === 'scheduled' || a.status === 'running' || a.status === 'queued') ? 1 : 0;
-            const bActive = (b.status === 'scheduled' || b.status === 'running' || b.status === 'queued') ? 1 : 0;
+        // Convert scheduled list → unified format
+        const fromSched = schedList.map(s => ({
+            id: s.id,
+            name: s.campaignName,
+            source: 'scheduled',
+            status: s.status,            // scheduled | queued | running | sent | failed
+            total: s.total || 0,
+            sent: s.sent || 0,
+            delivered: null,
+            read: null,
+            replied: null,
+            deliveryRate: null,
+            readRate: null,
+            replyRate: null,
+            scheduleTime: s.scheduleTime,
+            lastTime: s.scheduleTime,
+            templateName: s.templateName || null,
+            canCancel: s.status === 'scheduled'
+        }));
+
+        // Convert history list → unified format (skip ones already in scheduled list)
+        const fromHist = histList
+            .filter(h => !schedNames.has(h.name))
+            .map(h => ({
+                id: null,
+                name: h.name,
+                source: 'history',
+                status: 'sent',
+                total: h.uniqueContacts || h.sent || 0,
+                sent: h.sent || 0,
+                delivered: h.delivered || 0,
+                read: h.read || 0,
+                replied: h.replied || 0,
+                deliveryRate: h.deliveryRate,
+                readRate: h.readRate,
+                replyRate: h.replyRate,
+                scheduleTime: null,
+                lastTime: h.lastTime || 0,
+                templateName: h.templateName || null,
+                canCancel: false
+            }));
+
+        // Merge & sort: active/running first, then newest lastTime first
+        const merged = [...fromSched, ...fromHist];
+        merged.sort((a, b) => {
+            const aActive = ['scheduled','running','queued'].includes(a.status) ? 1 : 0;
+            const bActive = ['scheduled','running','queued'].includes(b.status) ? 1 : 0;
             if (aActive !== bActive) return bActive - aActive;
-            return (b.scheduleTime || b.createdAt || 0) - (a.scheduleTime || a.createdAt || 0);
+            return (b.lastTime || 0) - (a.lastTime || 0);
         });
 
-        container.innerHTML = list.map(s => {
-            const dt = new Date(s.scheduleTime);
-            const timeStr = dt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-            const now = new Date();
-            const diff = dt - now;
-            let countdown = '';
-            if (diff > 0) {
-                const hours = Math.floor(diff / 3600000);
-                const mins = Math.floor((diff % 3600000) / 60000);
-                countdown = hours > 0 ? `in ${hours}h ${mins}m` : `in ${mins}m`;
-            }
-            let statusColor, statusBg, statusLabel;
-            if (s.status === 'scheduled') { statusColor = '#fbbf24'; statusBg = 'rgba(251,191,36,0.12)'; statusLabel = `⏰ ${countdown}`; }
-            else if (s.status === 'queued') { statusColor = '#a78bfa'; statusBg = 'rgba(167,139,250,0.12)'; statusLabel = '📋 Queued (auto-starts after current)'; }
-            else if (s.status === 'sent') { statusColor = '#00a884'; statusBg = 'rgba(0,168,132,0.1)'; statusLabel = '✅ Sent'; }
-            else if (s.status === 'running') { statusColor = '#53bdeb'; statusBg = 'rgba(83,189,235,0.1)'; statusLabel = '🔄 Running'; }
-            else { statusColor = '#ef4444'; statusBg = 'rgba(239,68,68,0.1)'; statusLabel = '❌ Failed'; }
-
-            const canCancel = s.status === 'scheduled';
-
-            return `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px; gap:12px; flex-wrap:wrap;">
-                <div style="flex:1; min-width:180px;">
-                    <div style="font-size:14px; font-weight:600; color:var(--text-main);">${s.campaignName}</div>
-                    <div style="font-size:12px; color:var(--text-dim); margin-top:3px;">${s.total} contacts • ${timeStr}</div>
-                </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <span style="background:${statusBg}; color:${statusColor}; padding:4px 12px; border-radius:12px; font-size:11px; font-weight:600; white-space:nowrap;">${statusLabel}</span>
-                    ${canCancel ? `<button onclick="cancelScheduled('${s.id}')" style="background:rgba(239,68,68,0.1); color:#ef4444; border:1px solid rgba(239,68,68,0.3); padding:5px 12px; border-radius:8px; cursor:pointer; font-size:11px; font-weight:600;">Cancel</button>` : ''}
-                </div>
-            </div>`;
-        }).join('');
+        campaignHistoryData = merged;
+        renderCampaignHistory(merged);
     } catch(e) {
-        console.error('Failed to load scheduled campaigns', e);
+        console.error('Failed to load campaign history', e);
+        const container = document.getElementById('scheduled-list');
+        if (container) container.innerHTML = '<div style="text-align:center; color:#ef4444; font-size:13px; padding:16px 0;">Failed to load campaign history</div>';
     }
 }
+
+function renderCampaignHistory(list) {
+    const container = document.getElementById('scheduled-list');
+    if (!container) return;
+
+    // Apply filter
+    const filtered = list.filter(c => {
+        if (campaignHistoryFilter === 'active') return ['scheduled','running','queued'].includes(c.status);
+        if (campaignHistoryFilter === 'sent')   return c.status === 'sent';
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        container.innerHTML = '<div style="text-align:center; color:var(--text-dim); font-size:13px; padding:16px 0;">No campaigns found</div>';
+        return;
+    }
+
+    container.innerHTML = filtered.map(c => {
+        const dt = c.lastTime ? new Date(c.lastTime) : null;
+        const dateStr = dt ? dt.toLocaleString('en-IN', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+
+        // Status badge
+        let statusColor, statusBg, statusLabel;
+        if (c.status === 'running')   { statusColor='#53bdeb'; statusBg='rgba(83,189,235,0.12)';   statusLabel='🔄 Running'; }
+        else if (c.status === 'scheduled') {
+            const diff = (c.scheduleTime || 0) - Date.now();
+            const hrs  = Math.floor(diff/3600000), mins = Math.floor((diff%3600000)/60000);
+            const countdown = diff > 0 ? (hrs > 0 ? `in ${hrs}h ${mins}m` : `in ${mins}m`) : 'starting soon';
+            statusColor='#fbbf24'; statusBg='rgba(251,191,36,0.12)'; statusLabel=`⏰ ${countdown}`;
+        }
+        else if (c.status === 'queued') { statusColor='#a78bfa'; statusBg='rgba(167,139,250,0.12)'; statusLabel='📋 Queued'; }
+        else if (c.status === 'sent')   { statusColor='#00a884'; statusBg='rgba(0,168,132,0.1)';    statusLabel='✅ Sent'; }
+        else                            { statusColor='#ef4444'; statusBg='rgba(239,68,68,0.1)';    statusLabel='❌ Failed'; }
+
+        // Stats row (only for sent campaigns with real data)
+        const hasStats = c.status === 'sent' && c.deliveryRate !== null;
+        const statsHtml = hasStats ? `
+            <div style="display:flex; gap:14px; margin-top:8px; flex-wrap:wrap;">
+                <span style="font-size:11px; color:var(--text-dim);">📨 <b style="color:var(--text-main);">${c.sent.toLocaleString()}</b> sent</span>
+                <span style="font-size:11px; color:var(--text-dim);">📬 <b style="color:#53bdeb;">${c.deliveryRate}%</b> delivered</span>
+                <span style="font-size:11px; color:var(--text-dim);">👁 <b style="color:#a78bfa;">${c.readRate}%</b> read</span>
+                <span style="font-size:11px; color:var(--text-dim);">💬 <b style="color:#00a884;">${c.replyRate}%</b> replied</span>
+            </div>` : (c.total ? `<div style="margin-top:4px; font-size:11px; color:var(--text-dim);">${c.total.toLocaleString()} contacts</div>` : '');
+
+        const templateHtml = c.templateName ? `<span style="font-size:11px; color:var(--text-dim); margin-top:2px; display:block;">Template: <b style="color:var(--accent);">${c.templateName}</b></span>` : '';
+
+        return `
+        <div style="padding:12px 16px; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+                <div style="flex:1; min-width:160px;">
+                    <div style="font-size:14px; font-weight:600; color:var(--text-main);">${c.name}</div>
+                    ${templateHtml}
+                    <div style="font-size:11px; color:var(--text-dim); margin-top:3px;">${dateStr}</div>
+                    ${statsHtml}
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                    <span style="background:${statusBg}; color:${statusColor}; padding:4px 12px; border-radius:12px; font-size:11px; font-weight:600; white-space:nowrap;">${statusLabel}</span>
+                    ${c.canCancel ? `<button onclick="cancelScheduled('${c.id}')" style="background:rgba(239,68,68,0.1); color:#ef4444; border:1px solid rgba(239,68,68,0.3); padding:5px 12px; border-radius:8px; cursor:pointer; font-size:11px; font-weight:600;">Cancel</button>` : ''}
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// Keep old name as alias so existing call-sites still work
+function loadScheduledCampaigns() { loadCampaignHistory(); }
+
+
 
 async function cancelScheduled(id) {
     if (!confirm('Cancel this scheduled campaign?')) return;
