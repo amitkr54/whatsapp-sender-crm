@@ -2445,16 +2445,16 @@ function renderCampaignHistory(list) {
         else if (c.status === 'sent')   { statusColor='#00a884'; statusBg='rgba(0,168,132,0.1)';    statusDot='#00a884'; statusLabel='Sent'; }
         else                            { statusColor='#ef4444'; statusBg='rgba(239,68,68,0.1)';    statusDot='#ef4444'; statusLabel='Failed'; }
 
-        // Stat pill builder
+        // Stat pill builder — flex:1 so pills stretch to fill full card width
         const pill = (icon, value, label, color) =>
-            `<div style="display:flex; flex-direction:column; align-items:center; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:10px; padding:10px 16px; min-width:72px; gap:2px;">
-                <div style="font-size:18px; font-weight:700; color:${color};">${value}</div>
-                <div style="font-size:11px; color:var(--text-dim); white-space:nowrap;">${icon} ${label}</div>
+            `<div style="flex:1; display:flex; flex-direction:column; align-items:center; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:10px; padding:12px 8px; gap:3px;">
+                <div style="font-size:20px; font-weight:700; color:${color};">${value}</div>
+                <div style="font-size:12px; color:var(--text-dim); white-space:nowrap;">${icon} ${label}</div>
             </div>`;
 
         const hasStats = c.status === 'sent' && c.deliveryRate !== null;
         const statsHtml = hasStats
-            ? `<div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
+            ? `<div style="display:flex; gap:8px; margin-top:14px; width:100%;">
                 ${pill('📨', c.sent.toLocaleString(), 'Sent', 'var(--text-main)')}
                 ${pill('📬', c.deliveryRate + '%', 'Delivered', '#53bdeb')}
                 ${pill('👁', c.readRate + '%', 'Read', '#a78bfa')}
